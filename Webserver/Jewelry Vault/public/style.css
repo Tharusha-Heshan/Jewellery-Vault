@@ -1,0 +1,311 @@
+body {
+  font-family: Arial, sans-serif;
+  margin: 0;
+  background: #f9f9f9;
+}
+
+/* Navbar */
+.navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: #2c3e50;
+  color: white;
+  padding: 1em 2em;
+}
+
+.navbar-logo {
+  font-size: 1.5em;
+  font-weight: bold;
+}
+
+.navbar-menu {
+  display: flex;
+  gap: 1.5em;
+}
+
+.nav-link {
+  color: white;
+  text-decoration: none;
+  font-weight: 500;
+  padding: 0.5em 1em;
+  border-radius: 5px;
+  transition: background-color 0.3s;
+}
+
+.nav-link:hover {
+  background-color: #34495e;
+}
+
+/* Status Panel */
+.status-panel {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  background-color: #ecf0f1;
+  padding: 1.5em;
+  flex-wrap: wrap;
+  border-bottom: 2px solid #bdc3c7;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+/* Status Box */
+.store-retrieve-box button {
+  padding: 0.5em 1em;
+  font-size: 1.1em;
+  border: 2px solid #3498db; /* Blue border for both */
+  cursor: pointer;
+  transition: background-color 0.3s, color 0.3s, transform 0.2s;
+  margin: 0; /* remove space between buttons */
+  background-color: white; /* default white background */
+  color: #3498db; /* default blue text */
+  display: block;
+  width: 100%;
+}
+
+/* Selected button style */
+.store-retrieve-box button.active {
+  background-color: #3498db; /* filled blue */
+  color: white; /* white text */
+  transform: scale(1.05);
+  box-shadow: 0 0 8px 2px rgba(52, 152, 219, 0.7);
+}
+
+/* Keep buttons stacked vertically, no space in between */
+.store-retrieve-box {
+  display: flex;
+  flex-direction: column;
+  margin-top: 0.5em;
+  width: 200px; /* optional fixed width */
+}
+
+.store-retrieve-box button + button {
+  border-top: none;
+}
+
+button:disabled {
+  background-color: #ccc;    /* Gray background */
+  color: #666;               /* Dimmed text */
+  cursor: not-allowed;       /* No-click icon */
+  opacity: 0.6;
+  pointer-events: none;      /* Extra: block all events (safety) */
+}
+
+
+
+
+/* Controls */
+.controls {
+  margin-top: 0.5em;
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  justify-content: center;
+}
+
+.controls button {
+  padding: 0.5em 1em;
+  font-size: 1.2em;
+  background-color: #3498db;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.3s, transform 0.2s;
+}
+
+.controls button:hover {
+  background-color: #2980b9;
+  transform: scale(1.05);
+}
+
+.controls button:active {
+  transform: scale(0.95);
+}
+
+.controls span {
+  font-size: 1.4em;
+  font-weight: bold;
+  color: #2c3e50;
+  min-width: 2em;
+  text-align: center;
+}
+
+/* Store / Retrieve Buttons */
+.store-retrieve-box {
+  display: flex;
+  flex-direction: column;
+  margin-top: 0.5em;
+  width: 200px; /* Optional to keep uniform width */
+}
+
+.store-retrieve-box button {
+  padding: 0.5em 1em;
+  font-size: 1.1em;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.3s, transform 0.2s;
+  margin: 0; /* remove any margin so no space */
+}
+
+.store-btn {
+  background-color: #3498db;
+  color: white;
+  border-color: #3498db;
+}
+
+.retrieve-btn {
+  background-color: white;
+  color: #3498db;
+  border: 2px solid #3498db;
+  border-top: none;
+}
+
+/* Active state to mimic selected radio button */
+.store-retrieve-box button.active {
+  box-shadow: 0 0 8px 2px rgba(52, 152, 219, 0.7);
+  transform: scale(1.05);
+}
+
+/* Hover effect */
+.store-btn:hover,
+.retrieve-btn:hover {
+  transform: scale(1.03);
+}
+
+/* Inventory Section */
+.inventory {
+  max-width: 1000px;
+  margin: auto;
+  text-align: left;
+  padding: 1em;
+}
+
+.inventory-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  column-gap: 1.5em;
+  row-gap: 1.5em;
+  margin-top: 1em;
+  padding: 1em;
+}
+
+.inventory-item {
+  background: white;
+  border: 1px solid #ccc;
+  padding: 1em;
+  border-radius: 8px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+  transition: opacity 0.4s ease;
+  height: 220px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.inventory-item p {
+  margin: 2px 0;
+  line-height: 1.2;
+  font-size: 0.95em;
+}
+
+.inventory-item button {
+  margin-top: 0.5em;
+  background: #3498db;
+  color: white;
+  border: none;
+  padding: 0.4em 0.8em;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.3s, transform 0.2s;
+}
+
+/* Styling for a disabled button within an inventory item */
+.inventory-item button:disabled {
+  background-color: #ccc;
+  color: #666;
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.inventory-item button:hover {
+  background-color: #2980b9;
+  transform: scale(1.05);
+}
+
+.inventory-item button:active {
+  transform: scale(0.95);
+}
+
+/* Empty Slot */
+.inventory-item.empty {
+  background: #fafafa;
+  border: 1px dashed #ccc;
+}
+
+.empty-slot {
+  color: #bbb;
+  text-align: center;
+  font-style: italic;
+  margin: auto;
+}
+
+/* Add Box Form */
+.add-box-form {
+  max-width: 800px;
+  margin: auto;
+  padding: 1em;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 0 5px rgba(0, 0, 0, 0.1);
+  margin-bottom: 2em;
+}
+
+.add-box-form form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1em;
+}
+
+.add-box-form input,
+.add-box-form button {
+  padding: 0.5em;
+  font-size: 1em;
+  flex: 1 1 200px;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .inventory-grid {
+    grid-template-columns: repeat(1, 1fr);
+  }
+
+  .navbar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .navbar-menu {
+    flex-direction: column;
+    width: 100%;
+    gap: 0.5em;
+  }
+
+  .nav-link {
+    width: 100%;
+  }
+
+  .controls {
+    flex-direction: column;
+    gap: 0.5em;
+  }
+
+  .store-retrieve-box {
+    flex-direction: column;
+  }
+
+  .store-retrieve-box button {
+    width: 100%;
+  }
+}

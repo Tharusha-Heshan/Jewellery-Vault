@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Inventory Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- Navigation Bar -->
+  <header class="navbar">
+    <div class="navbar-logo">LOGO</div>
+    <nav class="navbar-menu">
+      <a href="#" class="nav-link">Dashboard</a>
+      <a href="#" class="nav-link">Inventory</a>
+      <a href="#" class="nav-link">Reports</a>
+      <a href="#" class="nav-link">Logout</a>
+    </nav>
+  </header>
+
+  <!-- Status Panel -->
+  <section class="status-panel"> 
+    <div class="status">
+      <p>No. of boxes on belt:</p>
+      <div class="controls">
+        <button onclick="decrementBelt()">−</button> 
+        <span id="beltCount">0</span> 
+        <button onclick="incrementBelt()">+</button>
+      </div> 
+    </div>
+
+    <div class="status">
+      <p>No. of boxes in inventory: <span id="inventoryCount">0</span></p>
+    </div>
+
+    <!-- Store/Retrieve Button Box -->
+    <div class="status">
+      <div class="store-retrieve-box">
+        <button id="storeBtn" class="store-btn active" onclick="selectAction('store')">Store Mode</button>
+        <button id="retrieveModeBtn" class="retrieve-mode-btn" onclick="selectAction('retrieve')">Retrieve Mode</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Inventory Section -->
+  <section class="inventory">
+    <h2>Inventory</h2>
+    <div class="inventory-grid" id="inventoryGrid"></div>
+  </section>
+
+  <!-- Add Box Form -->
+  <section class="add-box-form">
+    <h2>Add New Box</h2>
+    <form id="boxForm">
+      <input type="text" name="name" placeholder="Name" required />
+      <input type="text" name="address" placeholder="Address" required />
+      <input type="date" name="stored" required />
+      <input type="date" name="ship" required />
+      <button type="submit">Add Box</button>
+    </form>
+  </section>
+
+  <script src="/socket.io/socket.io.js"></script>
+<script>
+  const totalSlots = 12;
+  let beltCount = 0;
+  let inventory = Array(totalSlots).fill(null);
+  let currentAction = 'store'; // default selected
+
+  function updateBeltDisplay() {
+    document.getElementById("beltCount").textContent = beltCount;
+  }
+
+  function updateInventoryCount() {
+    const count = inventory.filter(box => box !== null).length;
+    document.getElementById("inventoryCount").textContent = count;
+  }
+
+  function selectAction(mode) {
+    currentAction = mode;
+    const storeBtn = document.getElementById('storeBtn');
+    const retrieveModeBtn = document.getElementById('retrieveModeBtn');
+
+    if (mode === 'store') {
+      storeBtn.classList.add('active');
+      retrieveModeBtn.classList.remove('active');
+    } else {
+      storeBtn.classList.remove('active');
+      retrieveModeBtn.classList.add('active');
+    }
+
+    socket.emit('modeChange', mode);
+    renderInventory();
+  }
+
+  function renderInventory() {
+    const grid = document.getElementById("inventoryGrid");
+    grid.innerHTML = "";
+
+    inventory.forEach((box, index) => {
+      const item = document.createElement("div");
+      item.classList.add("inventory-item");
+
+      if (box) {
+        item.innerHTML = `
+          <p><strong>Name:</strong> ${box.name}</p>
+          <p><strong>Address:</strong> ${box.address}</p>
+          <p><strong>Stored:</strong> ${new Date(box.stored).toLocaleDateString()}</p>
+          <p><strong>Ship:</strong> ${new Date(box.ship).toLocaleDateString()}</p>
+          <button 
+            onclick="retrieveBox('${box._id}', event)" 
+            ${currentAction !== 'retrieve' ? 'disabled title="Switch to Retrieve mode to use this"' : ''}>
+            Retrieve
+          </button>`;
+      } else {
+        item.classList.add("empty");
+        item.innerHTML = `<div class="empty-slot">Available Slot</div>`;
+      }
+
+      grid.appendChild(item);
+    });
+
+    updateInventoryCount();
+  }
+
+  async function retrieveBox(id, event) {
+    console.log(`🔍 Retrieve button clicked for box ID: ${id}`);
+
+    // Disable all retrieve buttons
+    const retrieveButtons = document.querySelectorAll(".inventory-item button");
+      retrieveButtons.forEach(btn => {
+        btn.disabled = true;
+      });
+
+    const clickedButton = event.target;
+    clickedButton.textContent = "Being Retrieved...";
+
+    try {
+    // -------------------------------
+    // Step 1: Get box info from backend
+    // -------------------------------
+    console.log("📡 Fetching box info from backend...");
+    const boxRes = await fetch(`/api/boxes/${id}`);
+    console.log("📦 boxRes object:", boxRes);
+
+    if (!boxRes.ok) {
+      throw new Error(`Failed to fetch box with id ${id}, status: ${boxRes.status}`);
+    }
+
+    const box = await boxRes.json();
+    console.log("📦 Box data received:", box);
+
+    const slotIndex = box.slotIndex;
+    console.log("🎯 Slot index to send to ESP32:", slotIndex);
+
+    // -------------------------------
+    // Step 2: Send slotIndex to ESP32
+    // -------------------------------
+    const esp32Ip = "192.168.8.118"; // Make sure this is correct and reachable
+    console.log(`🌐 Sending POST request to ESP32 at http://${esp32Ip}/slot`);
+
+    const sendRes = await fetch(`http://${esp32Ip}/slot`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ slotId: slotIndex })
+    });
+
+    console.log("🌐 ESP32 response object:", sendRes);
+
+    if (!sendRes.ok) {
+      const text = await sendRes.text();
+      console.error("❌ ESP32 POST failed:", sendRes.status, text);
+      throw new Error("Failed to trigger ESP32");
+    }
+
+    const espText = await sendRes.text();
+    console.log("✅ ESP32 response text:", espText);
+    console.log("✅ ESP32 triggered successfully");
+
+    // Backend will handle deleting the box and updating UI via Socket.IO
+
+  } catch (err) {
+    console.error("❌ Retrieve error:", err);
+    console.error("Full error object:", JSON.stringify(err, Object.getOwnPropertyNames(err)));
+    alert("Failed to retrieve box.");
+
+    // Re-enable all retrieve buttons in case of failure
+    const buttons = document.querySelectorAll("button");
+    const retrieveButtons = document.querySelectorAll(".inventory-item button");
+    retrieveButtons.forEach(btn => {
+      btn.disabled = false;
+      btn.textContent = "Retrieve";
+    });
+  }
+}
+
+  async function loadBoxes() {
+    try {
+      const response = await fetch('/api/boxes');
+      const boxes = await response.json();
+      inventory = Array(totalSlots).fill(null);
+      boxes.forEach(box => {
+        if (box.slotIndex < totalSlots) {
+          inventory[box.slotIndex] = box;
+        }
+      });
+      renderInventory();
+    } catch (err) {
+      console.error('Failed to fetch boxes:', err);
+    }
+  }
+
+  const socket = io();
+  socket.on('boxAdded', loadBoxes);
+  socket.on('boxDeleted', loadBoxes);
+  socket.on('beltUpdated', (data) => {
+    document.getElementById('beltCount').textContent = data.boxCount;
+  });
+
+  // Initial setup
+  updateBeltDisplay();
+  loadBoxes();
+</script>
+  
+</body>
+</html>
