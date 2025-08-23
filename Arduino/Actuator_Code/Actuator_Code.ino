@@ -23,13 +23,17 @@ LiquidCrystal_I2C lcd(0x27, 16, 2); // (address, columns, rows)
 #define BELT_STEP_PIN 53
 #define BELT_DIR_PIN 51
 
+#define MS1 22
+#define MS2 25
+#define MS3 23
+
 // Ultrasonic Sensor A (Box Counter)
-#define TRIG_A 43
-#define ECHO_A 45
+#define TRIG_A 47
+#define ECHO_A 49
 
 // Ultrasonic Sensor B (Motor Stopper)
-#define TRIG_B 47
-#define ECHO_B 49
+#define TRIG_B 45
+#define ECHO_B 43
 
 // Homing steppers
 AccelStepper stepperX(AccelStepper::DRIVER, X_STEP, X_DIR);
@@ -40,7 +44,7 @@ AccelStepper stepperZ(AccelStepper::DRIVER, Z_STEP, Z_DIR);
 AccelStepper beltStepper(AccelStepper::DRIVER, BELT_STEP_PIN, BELT_DIR_PIN);
 
 // Homing speed
-const int HOME_SPEED = 250;
+const int HOME_SPEED = 1500;
 bool beltStopped = false;
 
 bool xHomed = false;
@@ -58,31 +62,30 @@ struct Slot {
 };
 
 Slot slots[13] = {
-  {21.3 * 25 , 0},      
-  {21.3 * 25, (8.5 * 25)},  
-  {21.3 * 25, (8.5 * 25) + (8.0 * 25)}, 
-  {21.3 * 25, (8.5 * 25) + (8.0 * 25) + (7.2 * 25)},
-  {(21.3 * 25) + (17.3 * 25), 0},  
-  {(21.3 * 25) + (17.3 * 25), (8.5 * 25)},  
-  {(21.3 * 25) + (17.3 * 25), (8.5 * 25) + (8.0 * 25)},  
-  {(21.3 * 25) + (17.3 * 25), (8.5 * 25) + (8.0 * 25) + (7.2 * 25)},  
-  {(21.3 * 25) + (17.3 * 25) + (18.2 * 25), 0},  
-  {(21.3 * 25) + (17.3 * 25) + (18.2 * 25), (8.5 * 25)},  
-  {(21.3 * 25) + (17.3 * 25) + (18.2 * 25), (8.5 * 25) + (8.0 * 25)}, 
-  {(21.3 * 25) + (17.3 * 25) + (18.2 * 25), (8.5 * 25) + (8.0 * 25) + (7.2 * 25)},
-  //{(21.3 * 25) + (17.3 * 25) + (18.2 * 25) + (18.2 * 25), 0} 
-  {21.3 * 25, (8.5 * 25)}
+  {21.3 * 400 , 0},      
+  {21.3 * 400, (8.5 * 400)},  
+  {21.3 * 400, (8.5 * 400) + (8.0 * 400)}, 
+  {21.3 * 400, (8.5 * 400) + (8.0 * 400) + (7.2 * 400)},
+  {(21.3 * 400) + (17.3 * 400), 0},  
+  {(21.3 * 400) + (17.3 * 400), (8.5 * 400)},  
+  {(21.3 * 400) + (17.3 * 400), (8.5 * 400) + (8.0 * 400)},  
+  {(21.3 * 400) + (17.3 * 400), (8.5 * 400) + (8.0 * 25) + (7.2 * 400)},  
+  {(21.3 * 400) + (17.3 * 400) + (18.2 * 400), 0},  
+  {(21.3 * 400) + (17.3 * 400) + (18.2 * 400), (8.5 * 400)},  
+  {(21.3 * 400) + (17.3 * 400) + (18.2 * 400), (8.5 * 400) + (8.0 * 400)}, 
+  {(21.3 * 400) + (17.3 * 400) + (18.2 * 400), (8.5 * 400) + (8.0 * 400) + (7.2 * 400)},
+  {(21.3 * 400) + (17.3 * 400) + (18.2 * 400) + (18.2 * 400), 0}
 };
 
 bool carrying = false;
 int slotIndex = -1;
 String operation = "";
 
-float beltSpeed = 100;
-const int stopDistanceCM = 3;
+float beltSpeed = 10000;
+const int stopDistanceCM = 4;
 bool boxInFront = false;
 int beltCount = 0;
-int rackCount = 12;
+int availableRackCount = 12;
 
 int requestBeltCountFromESP() {
   Serial1.println("GetBeltCount");
@@ -107,7 +110,7 @@ int requestBeltCountFromESP() {
   return -1;
 }
 
-int requestRackCountFromESP() {
+int requestAvailableRackCountFromESP() {
   Serial1.println("GET_SLOT_COUNT");  // Ask ESP32 for slot count
 
   const unsigned long timeout = 2000;
@@ -292,23 +295,28 @@ void updateLCD() {
   lcd.clear();
   lcd.setCursor(0, 0);
 
-  if (beltCount >= 0) {
-    if (rackCount >= 0) {
-      lcd.print("Belt:" + String(beltCount) + "  Rack:" + String(12 - rackCount));
-    } else {
-      lcd.print("Belt:" + String(beltCount) + "  Rack:0");
-    }
+  // Belt status
+  if (beltCount >= 6) {
+    lcd.print("Belt:FULL");
+  } else if (beltCount >= 0) {
+    lcd.print("Belt:" + String(beltCount));
   } else {
-    if (rackCount >= 0) {
-      lcd.print(String("Belt:0") +   "  Rack:" + String(12 - rackCount));
-    } else {
-      lcd.print(String("Belt:0") + "  Rack:0");
-    }
+    lcd.print("Belt:0");
   }
 
+  lcd.print("  "); // spacing between belt and rack
+
+  // Rack status
+  if (availableRackCount <= 0) {
+    lcd.print("Rack:FULL");
+  } else {
+    lcd.print("Rack:" + String(12 - availableRackCount));
+  }
+
+  // Second row - Mode
   lcd.setCursor(0, 1);
   lcd.print("Mode: ");
-  lcd.print((systemMode));
+  lcd.print(systemMode);
 }
 
 int askForRetrievalSlot() {
@@ -362,7 +370,7 @@ int askForRetrievalSlot() {
 void store(long x_target, long z_target) {
   // 1. Move X and Z to box location (same as store)
   stepperX.moveTo(x_target);
-  stepperZ.moveTo(z_target + 50);
+  stepperZ.moveTo(z_target + 50 * 16);
   while (stepperX.distanceToGo() != 0 || stepperZ.distanceToGo() != 0) {
     stepperX.run();
     stepperZ.run();
@@ -371,10 +379,10 @@ void store(long x_target, long z_target) {
   delay(300);
 
   // 2. Move Y forward to grab the box (e.g., 10cm or ~350 steps)
-  stepperY.moveTo(350);
+  stepperY.moveTo(350 * 16);
   while (stepperY.distanceToGo() != 0) stepperY.run();
 
-  stepperZ.move(-50); // Move 50 steps upward from current position
+  stepperZ.move(-50 * 16); // Move 50 steps upward from current position
   while (stepperZ.distanceToGo() != 0) {
     stepperZ.run();
   }
@@ -386,7 +394,7 @@ void store(long x_target, long z_target) {
 
   Serial1.println("CONFIRM_BOX_STORE");
   Serial.println("✅ Storing complete.");
-  rackCount = requestRackCountFromESP();
+  availableRackCount = requestAvailableRackCountFromESP();
   updateLCD();
 
   returnToOrigin();
@@ -435,10 +443,10 @@ void retrieve(int slot) {
   delay(300);
 
   // 2. Move Y forward to grab the box (e.g., 10cm or ~350 steps)
-  stepperY.moveTo(350);
+  stepperY.moveTo(350 * 16);
   while (stepperY.distanceToGo() != 0) stepperY.run();
 
-  stepperZ.move(50); // Move 50 steps upward from current position
+  stepperZ.move(50 * 16); // Move 50 steps upward from current position
   while (stepperZ.distanceToGo() != 0) {
     stepperZ.run();
   }
@@ -450,16 +458,16 @@ void retrieve(int slot) {
   while (stepperY.distanceToGo() != 0) stepperY.run();
 
   stepperX.moveTo(slots[12].x);
-  stepperZ.moveTo(slots[12].z + 50);
+  stepperZ.moveTo(slots[12].z + 50 * 16);
   while (stepperX.distanceToGo() != 0 || stepperZ.distanceToGo() != 0) {
     stepperX.run();
     stepperZ.run();
   }
   
-  stepperY.moveTo(350);
+  stepperY.moveTo(350 * 16);
   while (stepperY.distanceToGo() != 0) stepperY.run();
 
-  stepperZ.move(-50);
+  stepperZ.move(-50 * 16);
   while (stepperZ.distanceToGo() != 0) {
     stepperZ.run();
   }
@@ -473,12 +481,10 @@ void retrieve(int slot) {
   delay(300);
 
   Serial.println("✅ Retrieval complete.");
-  rackCount = requestRackCountFromESP();
+  availableRackCount = requestAvailableRackCountFromESP();
   String prevMode = systemMode;
   requestModeFromESPBlocking();
-  if(systemMode != prevMode){
-    returnToOrigin();
-  }
+  returnToOrigin();
   updateLCD();
 }
 
@@ -489,21 +495,21 @@ void handleHoming() {
     Serial.println("Moving X");
     stepperX.moveTo(-100000); // Simulate infinite move in negative direction
     stepperX.setMaxSpeed(HOME_SPEED);
-    stepperX.setAcceleration(50); // Or adjust as needed
+    stepperX.setAcceleration(1200); // Or adjust as needed
   }
 
   if (!yHomed && stepperY.distanceToGo() == 0) {
     Serial.println("Moving Y");
     stepperY.moveTo(-100000);
     stepperY.setMaxSpeed(HOME_SPEED);
-    stepperY.setAcceleration(50);
+    stepperY.setAcceleration(1200);
   }
 
   if (!zHomed && stepperZ.distanceToGo() == 0) {
     Serial.println("Moving Z");
     stepperZ.moveTo(-100000);
     stepperZ.setMaxSpeed(HOME_SPEED);
-    stepperZ.setAcceleration(50);
+    stepperZ.setAcceleration(1200);
   }
 
   // Stop when limit switches are hit
@@ -572,11 +578,13 @@ void handleBeltMotor() {
     }
 
     // Stepper rotation without blocking
-    if (!beltStopped && micros() - lastStepTime >= stepInterval) {
+    if(beltCount < 6 && availableRackCount > 0){
+      if (!beltStopped && micros() - lastStepTime >= stepInterval) {
         lastStepTime = micros();
         digitalWrite(BELT_STEP_PIN, HIGH);
         delayMicroseconds(200);
         digitalWrite(BELT_STEP_PIN, LOW);
+      }
     }
 }
 
@@ -592,7 +600,7 @@ void handleBoxCounting() {
 
   long boxDistance = getDistanceCM(TRIG_A, ECHO_A);
 
-  if (boxDistance > 0 && boxDistance <= 13) {
+  if (boxDistance > 0 && boxDistance <= 8) {
     if (readyForNextBox) {
       readyForNextBox = false;  // Only trigger once until box exits
       lastBoxDetectedTime = millis();
@@ -603,7 +611,7 @@ void handleBoxCounting() {
       updateLCD();
     }
   }
-  else if (boxDistance >= 16) {
+  else if (boxDistance >= 10) {
     if (!readyForNextBox) {
       Serial.println("📭 Box moved away, ready for next");
     }
@@ -644,21 +652,22 @@ proceed:
   Serial.println("📦 Picking up box...");
 
   // Move Y forward 10cm
-  stepperY.moveTo(350);
+  stepperY.moveTo(350 * 16);
   while (stepperY.distanceToGo() != 0) stepperY.run();
   delay(300);
 
   // Lift Z 2cm
-  stepperZ.moveTo(50);
+  stepperZ.moveTo(50 * 16);
   while (stepperZ.distanceToGo() != 0) stepperZ.run();
   delay(300);
 
   // Send confirmation to ESP32 to trigger slot selection + data send
   Serial1.println("CONFIRM_FORK_STORE");
   Serial1.println("DEC_BELT");
-  //beltCount = requestBeltCountFromESP();
+  beltCount = requestBeltCountFromESP();
   
   Serial.println("📤 Sent CONFIRM_FORK_STORE to ESP32");
+  updateLCD();
 
   // Wait indefinitely for "slot:" message
   String slotLine = "";
@@ -706,6 +715,8 @@ void setup() {
   Serial.begin(9600);
   Serial1.begin(9600);
 
+  delay(5000);
+
   Serial.println("Starting system...");
 
   lcd.init();
@@ -736,12 +747,12 @@ void setup() {
   digitalWrite(BELT_DIR_PIN, LOW);
 
   
-  stepperX.setMaxSpeed(1000);
-  stepperX.setAcceleration(600);
-  stepperY.setMaxSpeed(1000);
-  stepperY.setAcceleration(600);
-  stepperZ.setMaxSpeed(1000);
-  stepperZ.setAcceleration(600);
+  stepperX.setMaxSpeed(5000 * 16);
+  stepperX.setAcceleration(800 * 16);
+  stepperY.setMaxSpeed(800 * 16);
+  stepperY.setAcceleration(800 * 16);
+  stepperZ.setMaxSpeed(100 * 16);
+  stepperZ.setAcceleration(100 * 16);
 
   // Move to a very large value to simulate infinite motion
   beltStepper.moveTo(-1000000L);
@@ -749,7 +760,7 @@ void setup() {
   beltStepper.setAcceleration(1000);
 
   beltCount = requestBeltCountFromESP();
-  rackCount = requestRackCountFromESP();
+  availableRackCount = requestAvailableRackCountFromESP();
   updateLCD();
 
   requestModeFromESPBlocking();
@@ -757,19 +768,12 @@ void setup() {
 }
 
 void loop() {
-  if (Serial1.available()) {
-    String msg = Serial1.readStringUntil('\n');
-    Serial.println("[ESP32] " + msg);
-  }
-
-  Serial.println("SystemMode: " + systemMode);
 
   handleHoming();
   handleBoxCounting();
 
   if(homingCompleted) {
     if(firstForkCheck == true){
-      Serial.println("Checking Fork Model");
       checkForkModel();
       firstForkCheck = false;
     }

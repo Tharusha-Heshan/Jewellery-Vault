@@ -140,6 +140,7 @@ void setup() {
   delay(1000);
   flashLED(1, 1000);
 
+
   pinMode(LED_PIN, OUTPUT);
   digitalWrite(LED_PIN, LOW);
 
@@ -311,14 +312,22 @@ void sendQRToServer() {
   }
 }
 
-// --- SCAN QR CODE ---
-// Store QR data temporarily, do NOT send immediately
+void LEDon(bool status) {
+  if(status == true){
+    digitalWrite(LED_PIN, HIGH);
+  }
+  else{
+    digitalWrite(LED_PIN, LOW);
+  }
+}
+
 void handleQrScan() {
-  Serial.println("📷 Starting QR scan...");
+  LEDon(true);
+  Serial.println("Starting QR scan...");
 
   struct QRCodeData dummyData;
   while (reader.receiveQrCode(&dummyData, 100)) {
-    Serial.println("🧹 Flushing old QR data...");
+    Serial.println("Flushing old QR data...");
     delay(50);
   }
 
@@ -331,7 +340,7 @@ void handleQrScan() {
       if (qrCodeData.valid) {
         String payload = (const char*)qrCodeData.payload;
         payload.trim();
-        Serial.println("✅ Found QRCode: " + payload);
+        Serial.println("Found QRCode: " + payload);
         Serial.println("QR:" + payload);
         Serial.flush();
 
@@ -350,7 +359,7 @@ void handleQrScan() {
         parts[partIndex] = payload.substring(startIdx); // last part
 
         if (partIndex != 3) {
-          Serial.println("❌ Invalid QR data format, skipping.");
+          Serial.println("Invalid QR data format, skipping.");
           continue;
         }
 
@@ -363,27 +372,28 @@ void handleQrScan() {
 
         found = true;
 
-        // ✅ Print extracted data continuously
-        Serial.println("🔍 Extracted QR Data:");
+        Serial.println("Extracted QR Data:");
         Serial.println("   Name: " + qrName);
         Serial.println("   Address: " + qrAddress);
         Serial.println("   Stored Date: " + qrStored);
         Serial.println("   Shipping Date: " + qrShip);
         Serial.flush();
+        LEDon(false);
+        break; // exit loop early
       } else {
-        Serial.println("⚠️ Received non-valid QR code data");
+        Serial.println("Received non-valid QR code data");
       }
     }
     delay(50); // prevent CPU hogging
   }
 
   if (!found) {
-    Serial.println("❌ QR scan timeout — no valid QR data found.");
+    Serial.println("QR scan timeout — no valid QR data found.");
     Serial.println("QR:NULL");
     Serial.flush();
+    LEDon(false); // also turn off after timeout
   }
 }
-
 
 void handleConfirmBoxStore() {
  if (WiFi.status() != WL_CONNECTED) {
